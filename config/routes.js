@@ -1,6 +1,7 @@
 import express from 'express';
 import multer from 'multer';
 import config from './config.js';
+import abortSafeDiskStorage from '../app/others/upload-storage.js';
 
 const router = express.Router();
 
@@ -13,8 +14,9 @@ import * as labels from '../app/controllers/labels.js';
 import * as rssFeed from '../app/controllers/rss-feed.js';
 import * as licenses from '../app/controllers/licenses.js';
 
-// Configure multer upload
-const upload = multer({ dest: config.uploadDir });
+// Configure multer upload. Same on-disk behaviour as `multer({ dest })`, plus
+// removal of partial temp files when the client aborts the upload.
+const upload = multer({ storage: abortSafeDiskStorage(config.uploadDir) });
 
 /**
  * Application routes
