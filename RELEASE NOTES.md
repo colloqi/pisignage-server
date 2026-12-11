@@ -88,6 +88,10 @@
 1. syncing with 3.2.0a player software features
 2. Additional Groups and Player specific playlists are not available
 3. Week number schedule is not available
- 
 
+**v2-beta**
 
+1. Fixed: media upload in the new UI (`/v2/`) failed with `timeout of 15000ms exceeded` for any upload taking longer than 15 seconds (large videos, slow links). Uploads now have no time limit
+2. Cancel button for an upload in progress
+3. Partial files left in the media folder by a cancelled or interrupted upload are now removed
+4. Snapshot, shell command and playlist change requests wait for the player's reply instead of timing out after 15 seconds
