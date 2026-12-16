@@ -90,7 +90,11 @@ const basicHttpAuth = async (req, res, next) => {
     // <img>/<video> loads — so accept a valid session cookie here. Without it,
     // /media falls through to the Basic-auth check below (so direct/credentialed
     // requests still work, and unauthenticated ones get 401).
-    if (req.path.startsWith('/media/') && hasValidSessionCookie(req)) {
+    // The export zip is a browser download (a link, not an API call), so it is
+    // authorized the same way.
+    const cookieAuthPath = req.path.startsWith('/media/') ||
+        (req.method === 'GET' && req.path === '/api/export/download');
+    if (cookieAuthPath && hasValidSessionCookie(req)) {
         return next();
     }
 

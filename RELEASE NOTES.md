@@ -95,3 +95,6 @@
 2. Cancel button for an upload in progress
 3. Partial files left in the media folder by a cancelled or interrupted upload are now removed
 4. Snapshot, shell command and playlist change requests wait for the player's reply instead of timing out after 15 seconds
+5. Export (Settings): download media, playlists, groups, players, labels and licenses as one zip file. Passwords are not included. Limited to 2 GB of content (`EXPORT_MAX_MB` to change)
+6. Move to piSignage Cloud (Settings): copy media, links, playlists, groups and labels into a piSignage cloud or self-hosted account, then move players to it. Each player is checked for reaching the new server before it is moved
+7. Run `npm install` after updating: this release adds the `archiver` and `form-data` packages

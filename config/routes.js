@@ -13,6 +13,8 @@ import * as groups from '../app/controllers/groups.js';
 import * as labels from '../app/controllers/labels.js';
 import * as rssFeed from '../app/controllers/rss-feed.js';
 import * as licenses from '../app/controllers/licenses.js';
+import * as exporter from '../app/controllers/export.js';
+import * as cloudPush from '../app/controllers/cloud-push.js';
 
 // Configure multer upload. Same on-disk behaviour as `multer({ dest })`, plus
 // removal of partial temp files when the client aborts the upload.
@@ -109,6 +111,21 @@ export default () => {
     router.get('/api/settings', licenses.getSettings);
     router.post('/api/settings', licenses.updateSettings);
     router.get('/api/serverconfig', licenses.getSettings);
+
+    // Export routes (zip of media, playlists and database)
+    router.get('/api/export', exporter.getExportInfo);
+    router.get('/api/export/download', exporter.downloadExport);
+
+    // Push content to a piSignage cloud or self-hosted account
+    router.get('/api/cloudpush', cloudPush.getStatus);
+    router.post('/api/cloudpush/connect', cloudPush.connect);
+    router.post('/api/cloudpush/refresh', cloudPush.refresh);
+    router.post('/api/cloudpush/start', cloudPush.start);
+    router.post('/api/cloudpush/cancel', cloudPush.cancel);
+    router.delete('/api/cloudpush', cloudPush.disconnect);
+    router.get('/api/cloudpush/players', cloudPush.getPlayers);
+    router.post('/api/cloudpush/players/verify', cloudPush.verifyPlayers);
+    router.post('/api/cloudpush/players/move', cloudPush.movePlayers);
 
     return router;
 };

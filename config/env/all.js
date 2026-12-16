@@ -19,6 +19,8 @@ export default {
     mediaPath: assetDir + '/',
     thumbnailDir: assetDir + '/_thumbnails',
     defaultPlaylist: "default",
+    // Largest content size the zip export will serve (EXPORT_MAX_MB to change)
+    exportMaxBytes: (parseInt(process.env.EXPORT_MAX_MB, 10) || 2048) * 1024 * 1024,
     logFile: rootPath+ "/../forever_out.log",
     logStoreDir: assetDir+ "/_logs",
     mongo: {

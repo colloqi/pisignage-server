@@ -545,7 +545,43 @@ export const shell = (req, res) => {
     }, 60000);
 };
 
+// Shell commands sent by the server itself (see runShell), keyed by socket id.
+const shellWaiters = {};
+
+const socketFor = (player) => (
+    player.webSocket ? webSocket : (player.newSocketIo ? newSocketio : oldSocketio)
+);
+
+// Send a message to a player over whichever socket type it is connected with.
+export const emitToPlayer = (player, ...args) => {
+    socketFor(player).emitMessage(player.socket, ...args);
+};
+
+/**
+ * Run a shell command on a player and resolve with its reply
+ * ({ err, stdout, stderr }). Never rejects: an offline player or one that does
+ * not answer within `timeoutMs` resolves with `err` set (and `timeout: true`
+ * for the latter).
+ */
+export const runShell = (player, cmd, timeoutMs = 30000) => new Promise((resolve) => {
+    const sid = player.socket;
+    if (!sid || !player.isConnected) return resolve({ err: 'Player is offline' });
+
+    // One command per player at a time: the reply carries no id to match on.
+    if (shellWaiters[sid]) shellWaiters[sid]({ err: 'Replaced by a newer command' });
+
+    const timer = setTimeout(() => finish({ err: 'No answer from the player', timeout: true }), timeoutMs);
+    const finish = (response) => {
+        clearTimeout(timer);
+        if (shellWaiters[sid] === finish) delete shellWaiters[sid];
+        resolve(response || {});
+    };
+    shellWaiters[sid] = finish;
+    emitToPlayer(player, 'shell', cmd);
+});
+
 export const shellAck = (sid, response) => {
+    if (shellWaiters[sid]) return shellWaiters[sid](response);
     if (pendingCommands[sid]) {
         clearTimeout(shellCmdTimer[sid]);
         delete shellCmdTimer[sid];
