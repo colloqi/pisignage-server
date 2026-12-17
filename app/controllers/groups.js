@@ -172,7 +172,9 @@ export const updateObject = async (req, res) => {
         // be written after it runs (as the pre-ES6 code did) — otherwise the
         // stored deployedAssets/assetsValidity are stale.
         if (req.body.deploy) {
-            await serverMain.deploy(installation, object);
+            // The server derives the asset list from the group's playlists;
+            // assets sent in this request are only kept as extras (#246).
+            await serverMain.deploy(installation, object, req.body.assets);
             object.lastDeployed = Date.now();
 
             await Group.updateOne(

@@ -108,6 +108,79 @@ const validateAndGetPlayers = async (group) => {
     return data;
 };
 
+// Zone keys on a playlist asset that can hold another file (or a nested
+// "__playlist.json") which must be synced along with the main file.
+const ATTACH_ZONES = ['side', 'bottom', 'top', 'zone4', 'zone5', 'zone6'];
+
+const readPlaylistFile = async (name) => {
+    // Playlist names come from the group document; never let one escape mediaDir.
+    if (!name || name !== path.basename(name)) return null;
+    try {
+        const raw = await fs.readFile(path.join(config.mediaDir, `__${name}.json`), 'utf8');
+        return JSON.parse(raw);
+    } catch (err) {
+        return null; // missing or unreadable playlist: nothing to add for it
+    }
+};
+
+// Build the list of files a group's players need from the group's playlists:
+// every playlist asset, its zone attachments, nested playlists (one level),
+// the playlist's own __<name>.json, its template and the group logo.
+// Mirrors the UI's listFiles/collectGroupAssets so a deploy is correct no
+// matter which client triggers it (issue #246).
+export const collectGroupAssets = async (group) => {
+    const files = [];
+    const add = (f) => {
+        if (typeof f === 'string' && f && f.indexOf('_system') !== 0 && !files.includes(f)) {
+            files.push(f);
+        }
+    };
+    const addRef = async (f) => {
+        if (typeof f !== 'string' || !f) return;
+        add(f);
+        if (f.startsWith('__') && f.endsWith('.json')) {
+            const nested = await readPlaylistFile(f.slice(2, -5));
+            for (const na of (nested && Array.isArray(nested.assets) ? nested.assets : [])) {
+                if (!na) continue;
+                add(na.filename);
+                for (const zone of ATTACH_ZONES) add(na[zone]);
+            }
+        }
+    };
+
+    for (const ref of group.playlists || []) {
+        const name = typeof ref === 'string' ? ref : (ref && ref.name);
+        if (!name) continue;
+        if (name === 'TV_OFF') {
+            // System playlist with no file on disk; players still expect the entry.
+            add('__TV_OFF.json');
+            continue;
+        }
+        const playlist = await readPlaylistFile(name);
+        if (!playlist) continue;
+        for (const asset of (Array.isArray(playlist.assets) ? playlist.assets : [])) {
+            if (!asset) continue;
+            await addRef(asset.filename);
+            for (const zone of ATTACH_ZONES) await addRef(asset[zone]);
+        }
+        add(`__${name}.json`);
+        add(playlist.templateName);
+    }
+    add(group.logo);
+    return files;
+};
+
+// Step 1b: Rebuild group.assets on the server. Files the client listed in this
+// request are kept as extras (API users may sync additional files), but the
+// playlist-derived files are always present, so a client that sends a stale
+// list, or none, still gets every file its playlists reference.
+const resolveGroupAssets = async (group, clientAssets) => {
+    const derived = await collectGroupAssets(group);
+    const extras = (Array.isArray(clientAssets) ? clientAssets : [])
+        .filter((f) => typeof f === 'string' && f && !derived.includes(f));
+    group.assets = derived.concat([...new Set(extras)]);
+};
+
 // Step 2: Sync media files
 const syncMediaFiles = async (installation, group) => {
     const syncPath = path.join(config.syncDir, installation, group.name);
@@ -172,8 +245,8 @@ const addSpecialFiles = async (installation, group) => {
         }
     }
 
-    // Add special files to group assets
-    group.assets = group.assets.concat(filesAdded);
+    // Add special files to group assets (once each, even if already listed)
+    group.assets = group.assets.concat(filesAdded.filter((f) => !group.assets.includes(f)));
 };
 
 // Step 5: Get asset validity
@@ -233,10 +306,13 @@ const sendSyncToPlayers = (group) => {
 };
 
 // Main deploy function - ES6 async/await version
-export const deploy = async (installation, group) => {
+export const deploy = async (installation, group, clientAssets) => {
     try {
         // Step 1: Validate and get players
         await validateAndGetPlayers(group);
+
+        // Step 1b: Derive the asset list from the group's playlists
+        await resolveGroupAssets(group, clientAssets);
 
         // Step 2: Sync media files
         await syncMediaFiles(installation, group);
