@@ -110,9 +110,9 @@ const basicHttpAuth = async (req, res, next) => {
             const buf = Buffer.from(tmp[1], 'base64');
             const plain_auth = buf.toString();     // "username:password"
 
-            const creds = plain_auth.split(':');
-            const username = creds[0];
-            const password = creds[1];
+            // Split on the first colon only: the password may contain more.
+            const [username, ...rest] = plain_auth.split(':');
+            const password = rest.join(':');
 
             const settings = await getSettingsModel();
             if ((!settings.authCredentials) ||
