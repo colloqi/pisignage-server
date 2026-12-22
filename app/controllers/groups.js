@@ -156,14 +156,9 @@ export const updateObject = async (req, res) => {
         // Merge request body into object (replaces _.extend)
         Object.assign(object, req.body);
         
-        // If deploying, update deployed fields
-        if (req.body.deploy) {
-            object.deployedPlaylists = object.playlists;
-            object.deployedAssets = object.assets;
-            object.deployedTicker = object.ticker;
-        }
-        
-        // Save the object
+        // Save the object. The deployed* fields are not touched here: deploy()
+        // sets them once it succeeds, so a failed deploy leaves players on the
+        // last good one (#247).
         await object.save();
         
         // If deploying, run the deploy first, then persist what it produced.
@@ -183,7 +178,9 @@ export const updateObject = async (req, res) => {
                     $set: {
                         lastDeployed: object.lastDeployed,
                         assets: object.assets,
+                        deployedPlaylists: object.deployedPlaylists,
                         deployedAssets: object.deployedAssets,
+                        deployedTicker: object.deployedTicker,
                         assetsValidity: object.assetsValidity
                     }
                 }
