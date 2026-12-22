@@ -89,7 +89,12 @@ export const createFiles = async (req, res) => {
                 "ä": "ae", "ö": "oe", "ß": "ss", "ü": "ue",
                 "æ": "ae", "ø": "oe", "å": "aa", "é": "e", "è": "e"
             };
-            filename = filename.replace(/[äößüæøåéè]/gi, matched => charMap[matched]);
+            filename = filename.replace(/[äößüæøåéè]/gi, matched => {
+                const lower = matched.toLowerCase();
+                const mapped = charMap[lower];
+                // Keep the capital: "Ö" -> "Oe"
+                return matched === lower ? mapped : mapped[0].toUpperCase() + mapped.slice(1);
+            });
             
             // Step 4: Remove spaces from ZIP files (unzip won't work with spaces)
             if (filename.match(config.zipfileRegex)) {
